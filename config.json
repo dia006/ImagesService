@@ -1,0 +1,18 @@
+{
+  "input_dir": "C:\\ImagesService\\input",
+  "output_dir": "C:\\Users\\manue\\AppData\\Local\\Comfy-Desktop\\ComfyUI-Shared\\input",
+  "target_aspect_ratios": [
+    "1:1",
+    "2:3",
+    "3:2",
+    "3:4",
+    "4:3",
+    "9:16",
+    "16:9",
+    "21:9"
+  ],
+  "recursive": true,
+  "scan_interval_seconds": 5,
+  "stable_file_seconds": 2,
+  "include_hidden_files": false
+}
