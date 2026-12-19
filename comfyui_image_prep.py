@@ -271,41 +271,36 @@ def run_console():
         raise
 
 
-# La classe viene definita solo quando pywin32 è disponibile.
-def service_commands():
-    try:
-        import win32serviceutil
-        import win32service
-        import servicemanager
+# --- Windows Service Implementation ---
 
-        class ComfyUIImagePrepService(win32serviceutil.ServiceFramework):
+try:
+    import win32serviceutil
+    import win32service
+    import servicemanager
+    HAS_PYWIN32 = True
+except ImportError:
+    HAS_PYWIN32 = False
 
-            _svc_name_ = APP_NAME
-            _svc_display_name_ = "ComfyUI Image Preparation Service"
-            _svc_description_ = (
-                "Prepara automaticamente immagini con canvas "
-                "trasparente per ComfyUI."
-            )
 
-            def __init__(self, args):
-                super().__init__(args)
-                self.stop_event = threading.Event()
+class ComfyUIImagePrepService(win32serviceutil.ServiceFramework):
+    _svc_name_ = APP_NAME
+    _svc_display_name_ = "ComfyUI Image Preparation Service"
+    _svc_description_ = (
+        "Prepara automaticamente immagini con canvas "
+        "trasparente per ComfyUI."
+    )
 
-            def SvcStop(self):
-                self.ReportServiceStatus(
-                    win32service.SERVICE_STOP_PENDING
-                )
-                self.stop_event.set()
+    def __init__(self, args):
+        super().__init__(args)
+        self.stop_event = threading.Event()
 
-            def SvcDoRun(self):
-                servicemanager.LogInfoMsg(
-                    f"{self._svc_name_} avviato"
-                )
-                run_worker(self.stop_event)
+    def SvcStop(self):
+        self.ReportServiceStatus(win32service.SERVICE_STOP_PENDING)
+        self.stop_event.set()
 
-    except ImportError:
-        win32serviceutil = None
-        ComfyUIImagePrepService = None
+    def SvcDoRun(self):
+        servicemanager.LogInfoMsg(f"{self._svc_name_} avviato")
+        run_worker(self.stop_event)
 
 
 def main():
@@ -320,10 +315,11 @@ def main():
         run_console()
         return
 
-    win32serviceutil, service_class = service_commands()
-    # pywin32 individua la classe del servizio tramite questo riferimento.
-    globals()["ComfyUIImagePrepService"] = service_class
-    win32serviceutil.HandleCommandLine(service_class)
+    if not HAS_PYWIN32:
+        print("Errore: pywin32 non è installato. Impossibile gestire comandi di servizio.")
+        sys.exit(1)
+
+    win32serviceutil.HandleCommandLine(ComfyUIImagePrepService)
 
 
 if __name__ == "__main__":
