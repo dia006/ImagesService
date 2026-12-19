@@ -28,7 +28,7 @@ APP_NAME = "ComfyUIImagePrep"
 BASE_DIR = Path(__file__).resolve().parent
 CONFIG_PATH = BASE_DIR / "config.json"
 LOG_PATH = BASE_DIR / "comfyui_image_prep.log"
-SUPPORTED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff", ".gif"}
+SUPPORTED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff", ".gif", ".avif"}
 
 
 def load_config() -> dict[str, Any]:
@@ -78,6 +78,7 @@ def load_config() -> dict[str, Any]:
 
 def setup_logging() -> logging.Logger:
     logger = logging.getLogger(APP_NAME)
+
     logger.setLevel(logging.INFO)
     if not logger.handlers:
         handler = RotatingFileHandler(
@@ -164,6 +165,18 @@ def process_one(source: Path, cfg: dict[str, Any], logger: logging.Logger) -> bo
         destination = output_path_for(
             source, cfg["input_dir"], cfg["output_dir"], prefix
         )
+
+        # Se esiste già, aggiunge un suffisso numerico progressivo
+        if destination.exists():
+            original_destination = destination
+            counter = 1
+
+            while destination.exists():
+                destination = original_destination.with_name(
+                    f"{original_destination.stem}_{counter}{original_destination.suffix}"
+                )
+                counter += 1
+                
         destination.parent.mkdir(parents=True, exist_ok=True)
         temporary = destination.with_name(destination.stem + ".tmp.png")
         result.save(temporary, format="PNG", optimize=True)
@@ -201,14 +214,13 @@ def scan_once(cfg: dict[str, Any], logger: logging.Logger) -> int:
     for source in discover_images(cfg):
         # Se l'output esiste già, non lo rigenera. Eliminalo per forzare
         # una nuova elaborazione dell'immagine sorgente.
+        # logger.info("Found: %s", source)
         try:
             with Image.open(source) as probe:
                 _, prefix = closest_ratio(probe.width, probe.height, cfg["ratios"])
             destination = output_path_for(
                 source, cfg["input_dir"], cfg["output_dir"], prefix
             )
-            if destination.exists():
-                continue
         except Exception:
             logger.exception("Immagine non leggibile o non valida: %s", source)
             continue
@@ -265,33 +277,35 @@ def service_commands():
         import win32serviceutil
         import win32service
         import servicemanager
-    except ImportError as exc:
-        raise RuntimeError(
-            "Per installare/eseguire il servizio Windows installa pywin32: "
-            "py -m pip install pywin32"
-        ) from exc
 
-    class ComfyUIImagePrepService(win32serviceutil.ServiceFramework):
-        _svc_name_ = APP_NAME
-        _svc_display_name_ = "ComfyUI Image Preparation Service"
-        _svc_description_ = (
-            "Prepara automaticamente immagini con canvas trasparente "
-            "per gli aspect ratio configurati per ComfyUI."
-        )
+        class ComfyUIImagePrepService(win32serviceutil.ServiceFramework):
 
-        def __init__(self, args):
-            super().__init__(args)
-            self.stop_event = threading.Event()
+            _svc_name_ = APP_NAME
+            _svc_display_name_ = "ComfyUI Image Preparation Service"
+            _svc_description_ = (
+                "Prepara automaticamente immagini con canvas "
+                "trasparente per ComfyUI."
+            )
 
-        def SvcStop(self):
-            self.ReportServiceStatus(win32service.SERVICE_STOP_PENDING)
-            self.stop_event.set()
+            def __init__(self, args):
+                super().__init__(args)
+                self.stop_event = threading.Event()
 
-        def SvcDoRun(self):
-            servicemanager.LogInfoMsg(f"{self._svc_name_} avviato")
-            run_worker(self.stop_event)
+            def SvcStop(self):
+                self.ReportServiceStatus(
+                    win32service.SERVICE_STOP_PENDING
+                )
+                self.stop_event.set()
 
-    return win32serviceutil, ComfyUIImagePrepService
+            def SvcDoRun(self):
+                servicemanager.LogInfoMsg(
+                    f"{self._svc_name_} avviato"
+                )
+                run_worker(self.stop_event)
+
+    except ImportError:
+        win32serviceutil = None
+        ComfyUIImagePrepService = None
 
 
 def main():

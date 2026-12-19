@@ -88,7 +88,6 @@ Le directory devono essere accessibili all'account Windows che esegue il servizi
 Prima di installare il servizio, è consigliato provarlo da terminale:
 
 ```
-cd "C:\Percorso\ComfyUIImagePrep"
 python .\comfyui_image_prep.py console
 ```
 
@@ -111,7 +110,7 @@ sc.exe config ComfyUIImagePrep start= auto
 Avviare il servizio:
 
 ```
-py .\comfyui_image_prep.py start
+python .\comfyui_image_prep.py start
 ```
 
 In alternativa, utilizzare `services.msc` e cercare **ComfyUI Image Preparation Service**.
